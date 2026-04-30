@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Fatbeans.MCP.Client": {
+      "commandName": "Project",
+      "commandLineArgs": "\r\n"
+    }
+  }
+}
