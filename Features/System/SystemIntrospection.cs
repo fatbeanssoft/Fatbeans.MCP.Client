@@ -6,6 +6,8 @@ using Fatbeans.MCP.Client.Features.ToolboxFeature;
 using Fatbeans.MCP.Client.Features.ValueFeature;
 using Newtonsoft.Json.Linq;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Fatbeans.MCP.Client.Features.ModifyFeature;
 using Fatbeans.MCP.Client.Features.RedirectFeature;
 using Fatbeans.MCP.Responser;
@@ -23,10 +25,10 @@ namespace Fatbeans.MCP.Client.Features.SystemFeature
         internal static object ExecutePayload(string method, JObject parameters)
         {
             if (string.Equals(method, Fatbeans.MCP.System.SystemMethodNames.ListMethods, StringComparison.OrdinalIgnoreCase))
-                return CreateListMethodsResult();
+                return CreateCompactListMethodsResult();
 
             if (string.Equals(method, Fatbeans.MCP.System.SystemMethodNames.Help, StringComparison.OrdinalIgnoreCase))
-                return CreateHelpResult(parameters);
+                return CreateStructuredHelpResult(parameters);
 
             return null;
         }
@@ -38,6 +40,61 @@ namespace Fatbeans.MCP.Client.Features.SystemFeature
                 return PipeResponse.CreateSuccess(CreateLocalResponseId(), payload);
 
             return null;
+        }
+
+        private static object CreateCompactListMethodsResult()
+        {
+            JObject catalog = JObject.FromObject(CreateListMethodsResult());
+            JArray methods = (JArray)catalog["methods"];
+
+            return new
+            {
+                methods = methods
+                    .Select(method => new
+                    {
+                        method = (string)method["name"],
+                        category = GetMethodCategory((string)method["name"]),
+                        summary = ExtractSummary((string)method["description"]),
+                        riskLevel = GetRiskLevel((string)method["name"])
+                    })
+                    .ToArray()
+            };
+        }
+
+        private static object CreateStructuredHelpResult(JObject parameters)
+        {
+            string method = parameters == null ? null : (string)parameters["method"];
+            if (string.IsNullOrWhiteSpace(method))
+            {
+                JObject methodsPayload = JObject.FromObject(CreateCompactListMethodsResult());
+                return new
+                {
+                    methods = methodsPayload["methods"],
+                    note = "请先调用 system.listMethods 查看可用方法，再用 system.help 查询单个方法详情。"
+                };
+            }
+
+            JObject help = JObject.FromObject(CreateHelpResult(parameters));
+            string description = (string)help["description"];
+            JObject paramsSchema = help["paramsSchema"] as JObject ?? new JObject();
+
+            return new
+            {
+                method = method,
+                category = GetMethodCategory(method),
+                parameters = paramsSchema.Properties()
+                    .Select(property => new
+                    {
+                        name = property.Name,
+                        description = (string)property.Value,
+                        required = IsRequiredParameter((string)property.Value)
+                    })
+                    .ToArray(),
+                examples = ExtractExamples(description),
+                limitations = ExtractLimitations(description),
+                relatedMethods = GetRelatedMethods(method),
+                mcpTool = (string)help["mcpTool"]
+            };
         }
 
         private static object CreateListMethodsResult()
@@ -3633,6 +3690,131 @@ namespace Fatbeans.MCP.Client.Features.SystemFeature
         private static string CreateLocalResponseId()
         {
             return "local-" + Guid.NewGuid().ToString("N");
+        }
+
+        private static string GetMethodCategory(string method)
+        {
+            if (string.IsNullOrWhiteSpace(method))
+                return string.Empty;
+
+            int separatorIndex = method.IndexOf('.');
+            return separatorIndex > 0 ? method.Substring(0, separatorIndex) : method;
+        }
+
+        private static string ExtractSummary(string description)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                return string.Empty;
+
+            string firstBlock = description.Split(new[] { "\n\n" }, StringSplitOptions.None)[0].Trim();
+            if (firstBlock.StartsWith("用途：", StringComparison.OrdinalIgnoreCase))
+                return firstBlock.Substring(3).Trim();
+
+            return firstBlock;
+        }
+
+        private static string GetRiskLevel(string method)
+        {
+            string methodLower = (method ?? string.Empty).ToLowerInvariant();
+            if (methodLower == Fatbeans.MCP.System.SystemMethodNames.Help.ToLowerInvariant()
+                || methodLower == Fatbeans.MCP.System.SystemMethodNames.ListMethods.ToLowerInvariant()
+                || methodLower.EndsWith(".list")
+                || methodLower.EndsWith(".get")
+                || methodLower.EndsWith(".status")
+                || methodLower.EndsWith(".count")
+                || methodLower.EndsWith(".summary.get"))
+            {
+                return "low";
+            }
+
+            if (methodLower.Contains("delete")
+                || methodLower.Contains("remove")
+                || methodLower.Contains("clear")
+                || methodLower.Contains("reset")
+                || methodLower.Contains("resend")
+                || methodLower.Contains("save")
+                || methodLower.Contains("export")
+                || methodLower.StartsWith("proxy.")
+                || methodLower.StartsWith("redirect.")
+                || methodLower.StartsWith("archive.")
+                || methodLower == "pipe.invoke")
+            {
+                return "high";
+            }
+
+            return "medium";
+        }
+
+        private static bool IsRequiredParameter(string description)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                return false;
+
+            return description.IndexOf("必填", StringComparison.OrdinalIgnoreCase) >= 0
+                || description.IndexOf("required", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static string[] ExtractExamples(string description)
+        {
+            string section = ExtractSection(description, "示例：", new[] { "验证方式：", "限制：" });
+            if (string.IsNullOrWhiteSpace(section))
+                return new string[0];
+
+            return section.Split(new[] { '；' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .Where(item => !string.IsNullOrWhiteSpace(item))
+                .ToArray();
+        }
+
+        private static string[] ExtractLimitations(string description)
+        {
+            string section = ExtractSection(description, "限制：", new string[0]);
+            if (string.IsNullOrWhiteSpace(section))
+                return new string[0];
+
+            return section.Split(new[] { '；' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .Where(item => !string.IsNullOrWhiteSpace(item))
+                .ToArray();
+        }
+
+        private static string ExtractSection(string description, string startMarker, string[] endMarkers)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                return null;
+
+            int startIndex = description.IndexOf(startMarker, StringComparison.OrdinalIgnoreCase);
+            if (startIndex < 0)
+                return null;
+
+            startIndex += startMarker.Length;
+            int endIndex = description.Length;
+            foreach (string endMarker in endMarkers)
+            {
+                int markerIndex = description.IndexOf(endMarker, startIndex, StringComparison.OrdinalIgnoreCase);
+                if (markerIndex >= 0 && markerIndex < endIndex)
+                    endIndex = markerIndex;
+            }
+
+            return description.Substring(startIndex, endIndex - startIndex).Trim();
+        }
+
+        private static string[] GetRelatedMethods(string method)
+        {
+            string category = GetMethodCategory(method);
+            if (string.IsNullOrWhiteSpace(category))
+                return new string[0];
+
+            JObject catalog = JObject.FromObject(CreateListMethodsResult());
+            JArray methods = (JArray)catalog["methods"];
+            List<string> relatedMethods = methods
+                .Select(item => (string)item["name"])
+                .Where(name => !string.Equals(name, method, StringComparison.OrdinalIgnoreCase))
+                .Where(name => string.Equals(GetMethodCategory(name), category, StringComparison.OrdinalIgnoreCase))
+                .Take(4)
+                .ToList();
+
+            return relatedMethods.ToArray();
         }
 
         private static object CreateToolboxHelpResult(string method)

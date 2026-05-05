@@ -13,5 +13,37 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Fatbeans\MCP\Capture\CaptureMethodNames.cs">
+      <Link>Features\Capture\CaptureMethodNames.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\System\SystemMethodNames.cs">
+      <Link>Features\System\SystemMethodNames.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\System\SystemPingResult.cs">
+      <Link>Features\System\SystemPingResult.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\System\SystemVersionResult.cs">
+      <Link>Features\System\SystemVersionResult.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\Pipe\PipeClient.cs">
+      <Link>MCP\Pipe\PipeClient.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\Pipe\PipeMessageReader.cs">
+      <Link>MCP\Pipe\PipeMessageReader.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\Pipe\PipeMessageWriter.cs">
+      <Link>MCP\Pipe\PipeMessageWriter.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\Pipe\PipeProtocolConstants.cs">
+      <Link>MCP\Pipe\PipeProtocolConstants.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\Pipe\PipeRequest.cs">
+      <Link>MCP\Pipe\PipeRequest.cs</Link>
+    </Compile>
+    <Compile Include="..\Fatbeans\MCP\Pipe\PipeResponse.cs">
+      <Link>MCP\Pipe\PipeResponse.cs</Link>
+    </Compile>
+  </ItemGroup>
 
 </Project>

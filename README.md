@@ -1,16 +1,23 @@
 # Fatbeans.MCP.Client
 
-`Fatbeans.MCP.Client` 是独立的控制台客户端，用于从命令行、脚本、外部进程或 AI Agent 调用Fatbeans Creater提供的MCP工具服务。
+`Fatbeans.MCP.Client` 是独立的控制台客户端，用于从命令行、脚本、外部进程或 AI Agent 调用主程序中的 `PipeServer`；同时也支持以 `MCP stdio server` 方式启动，对外暴露一组可直接被 MCP Host 调用的 tools。
 
-下载Fatbeans Creater请访问以下地址：
+本文档以当前代码实现为准，覆盖：
 
-https://github.com/fatbeanssoft/Fatbeans-TCP-Packet-Capture-Tool
+- 直接命令行调用方式
+- MCP stdio server 启动方式
+- 当前已接入的方法分类
+- 当前已暴露的 MCP tools 分类
+- 各功能模块的命令行示例
+
+^> 说明：下文所有命令示例都**省略**了 `dotnet run --project ...` 前缀，统一写成 `Fatbeans.MCP.Client ...`。如果你使用的是发布后的可执行文件，也可以直接替换为实际的 `exe` 路径。
 
 ## 1. 运行环境
 
 本项目使用：
 
 - `.NET SDK 9.0`
+- `TargetFramework: net9.0`
 - `ModelContextProtocol 1.2.0`
 
 它是独立的 `net9.0` 客户端，不依赖主程序的 `.NET Framework 4.5` 目标框架。
@@ -49,7 +56,7 @@ https://github.com/fatbeanssoft/Fatbeans-TCP-Packet-Capture-Tool
 ### 4.1 直接调用 Pipe 方法
 
 ```powershell
-Fatbeans.MCP.Client.exe ^<method^> [paramsJson] [--pipe ^<name^>] [--server ^<name^>] [--timeout ^<ms^>] [--pretty]
+Fatbeans.MCP.Client ^<method^> [paramsJson] [--pipe ^<name^>] [--server ^<name^>] [--timeout ^<ms^>] [--pretty]
 ```
 
 示例：
@@ -65,15 +72,16 @@ Fatbeans.MCP.Client demo.echo "{\"text\":\"hello\"}"
 ### 4.2 以 MCP stdio server 模式启动
 
 ```powershell
-Fatbeans.MCP.Client --mcp [--pipe ^<name^>] [--server ^<name^>] [--timeout ^<ms^>]
+Fatbeans.MCP.Client --mcp [--mcp-full] [--pipe ^<name^>] [--server ^<name^>] [--timeout ^<ms^>]
 ```
 
 示例：
 
 ```powershell
 Fatbeans.MCP.Client --mcp
+Fatbeans.MCP.Client --mcp --mcp-full
 Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp
-Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp --timeout 10000
+Fatbeans.MCP.Client --mcp --mcp-full --pipe fatbeans.mcp --timeout 10000
 ```
 
 ## 5. 命令行参数
@@ -84,7 +92,8 @@ Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp --timeout 10000
 - `--server ^<name^>`：服务器名，默认 `.`
 - `--timeout ^<ms^>`：连接超时毫秒数，默认 `5000`
 - `--pretty`：将输出 JSON 美化格式化
-- `--mcp`：以 MCP stdio server 模式运行
+- `--mcp`：以 MCP stdio server 模式运行，默认使用精简工具集
+- `--mcp-full`：在 MCP 模式下暴露全量工具集
 - `--help` 或 `-h`：显示帮助
 
 示例：
@@ -581,11 +590,18 @@ Fatbeans.MCP.Client value.resolve "{\"valueId\":\"^<value-id^>\",\"guid\":\"^<pa
 
 ```powershell
 Fatbeans.MCP.Client --mcp
+Fatbeans.MCP.Client --mcp --mcp-full
 Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp
-Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp --server . --timeout 10000
+Fatbeans.MCP.Client --mcp --mcp-full --pipe fatbeans.mcp --server . --timeout 10000
 ```
 
 ### 20.2 当前已注册的 MCP tool 类型
+
+默认 `--mcp` 使用精简模式，只暴露：
+
+- `CompactMcpTools`
+
+如果使用 `--mcp-full`，则暴露全量工具集：
 
 - `PipeMcpTools`
 - `HttpSenderMcpTools`
@@ -593,7 +609,22 @@ Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp --server . --timeout 10000
 - `ProxyMcpTools`
 - `RedirectMcpTools`
 
+### 20.3 精简模式工具
+
+精简模式下仅暴露以下工具：
+
+- `SystemPing`
+- `SystemVersion`
+- `SystemStatus`
+- `SystemModeGet`
+- `SystemLogsGet`
+- `ListMethods`
+- `GetMethodHelp`
+- `PipeInvoke`
+
 ## 21. 当前 MCP tools 总览
+
+^> 以下为 `--mcp-full` 模式下的全量工具总览。
 
 ### 21.1 `PipeMcpTools`
 

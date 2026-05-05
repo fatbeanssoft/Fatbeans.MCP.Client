@@ -12,6 +12,7 @@ namespace Fatbeans.MCP.Client.Configuration
         internal JObject Parameters { get; private set; }
         internal bool PrettyOutput { get; private set; }
         internal bool RunMcpServer { get; private set; }
+        internal bool CompactMcpTools { get; private set; }
         internal bool ShowHelp { get; private set; }
 
         private ClientOptions()
@@ -19,6 +20,7 @@ namespace Fatbeans.MCP.Client.Configuration
             PipeName = "fatbeans.mcp";
             ServerName = ".";
             TimeoutMilliseconds = 5000;
+            CompactMcpTools = true;
         }
 
         internal static ClientOptions Parse(string[] args)
@@ -51,6 +53,20 @@ namespace Fatbeans.MCP.Client.Configuration
                 if (string.Equals(arg, "--mcp", StringComparison.OrdinalIgnoreCase))
                 {
                     options.RunMcpServer = true;
+                    index++;
+                    continue;
+                }
+
+                if (string.Equals(arg, "--mcp-compact", StringComparison.OrdinalIgnoreCase))
+                {
+                    options.CompactMcpTools = true;
+                    index++;
+                    continue;
+                }
+
+                if (string.Equals(arg, "--mcp-full", StringComparison.OrdinalIgnoreCase))
+                {
+                    options.CompactMcpTools = false;
                     index++;
                     continue;
                 }
@@ -108,20 +124,22 @@ namespace Fatbeans.MCP.Client.Configuration
                 Environment.NewLine +
                 "Usage:" + Environment.NewLine +
                 "  Fatbeans.MCP.Client <method> [paramsJson] [--pipe <name>] [--server <name>] [--timeout <ms>] [--pretty]" + Environment.NewLine +
-                "  Fatbeans.MCP.Client --mcp [--pipe <name>] [--server <name>] [--timeout <ms>]" + Environment.NewLine +
+                "  Fatbeans.MCP.Client --mcp [--mcp-full] [--pipe <name>] [--server <name>] [--timeout <ms>]" + Environment.NewLine +
                 Environment.NewLine +
                 "Built-in methods:" + Environment.NewLine +
                 "  system.ping" + Environment.NewLine +
                 "  system.version" + Environment.NewLine +
                 Environment.NewLine +
                 "MCP mode:" + Environment.NewLine +
-                "  --mcp          Run as an MCP stdio server and expose Pipe-backed tools." + Environment.NewLine +
+                "  --mcp          Run as an MCP stdio server. Default mode is compact." + Environment.NewLine +
+                "  --mcp-full     Expose the full MCP tool set." + Environment.NewLine +
                 Environment.NewLine +
                 "Examples:" + Environment.NewLine +
                 "  Fatbeans.MCP.Client system.ping" + Environment.NewLine +
                 "  Fatbeans.MCP.Client system.version --pretty" + Environment.NewLine +
                 "  Fatbeans.MCP.Client demo.echo \"{\"text\":\"hello\"}\" --pipe fatbeans.mcp" + Environment.NewLine +
-                "  Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp";
+                "  Fatbeans.MCP.Client --mcp --pipe fatbeans.mcp" + Environment.NewLine +
+                "  Fatbeans.MCP.Client --mcp --mcp-full --pipe fatbeans.mcp";
         }
 
         private static string ReadOptionValue(string[] args, ref int index, string optionName)

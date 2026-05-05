@@ -33,18 +33,90 @@ namespace Fatbeans.MCP.Client.Features.Mcp
             HostApplicationBuilder builder = Host.CreateApplicationBuilder();
             builder.Logging.ClearProviders();
             builder.Services.AddSingleton(options);
-            builder.Services
+            var mcpBuilder = builder.Services
                 .AddMcpServer()
-                .WithStdioServerTransport()
-                .WithTools<PipeMcpTools>()
-                .WithTools<HttpSenderMcpTools>()
-                .WithTools<ValueMcpTools>()
-                .WithTools<ProxyMcpTools>()
-                .WithTools<RedirectMcpTools>()
-                .WithTools<ToolboxMcpTools>();
+                .WithStdioServerTransport();
+
+            if (options.CompactToolMode)
+            {
+                mcpBuilder.WithTools<CompactMcpTools>();
+            }
+            else
+            {
+                mcpBuilder
+                    .WithTools<PipeMcpTools>()
+                    .WithTools<HttpSenderMcpTools>()
+                    .WithTools<ValueMcpTools>()
+                    .WithTools<ProxyMcpTools>()
+                    .WithTools<RedirectMcpTools>()
+                    .WithTools<ToolboxMcpTools>();
+            }
 
             IHost host = builder.Build();
             return host.RunAsync(cancellationToken);
+        }
+    }
+
+    [McpServerToolType]
+    public sealed class CompactMcpTools
+    {
+        private readonly PipeMcpTools _pipeTools;
+
+        public CompactMcpTools(McpOptions options)
+        {
+            _pipeTools = new PipeMcpTools(options);
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.SystemPing)]
+        public object SystemPing()
+        {
+            return _pipeTools.SystemPing();
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.SystemVersion)]
+        public object SystemVersion()
+        {
+            return _pipeTools.SystemVersion();
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.SystemStatus)]
+        public object SystemStatus()
+        {
+            return _pipeTools.SystemStatus();
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.SystemModeGet)]
+        public object SystemModeGet()
+        {
+            return _pipeTools.SystemModeGet();
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.SystemLogsGet)]
+        public object SystemLogsGet(
+            [Description("可选，指定返回最近多少行日志；不传时使用默认行数。")] int? lines = null)
+        {
+            return _pipeTools.SystemLogsGet(lines);
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.ListMethods)]
+        public object ListMethods()
+        {
+            return _pipeTools.ListMethods();
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.GetMethodHelp)]
+        public object GetMethodHelp(
+            [Description("可选，指定要查询帮助的方法名，例如 system.ping；不传时返回总览帮助。")] string method = null)
+        {
+            return _pipeTools.GetMethodHelp(method);
+        }
+
+        [McpServerTool, Description(McpMethodDescriptions.PipeInvoke)]
+        public object PipeInvoke(
+            [Description("必填，要调用的 Pipe 方法名，例如 system.status 或 capture.start。")] string method,
+            [Description("可选，作为请求参数传入的 JSON 对象。兼容两种传法：1）JSON 对象字符串；2）直接传 JSON 对象。")] JsonElement? parametersJson = null)
+        {
+            return _pipeTools.PipeInvoke(method, parametersJson);
         }
     }
 
@@ -1213,8 +1285,8 @@ namespace Fatbeans.MCP.Client.Features.Mcp
         public object PipeInvoke(
             [Description("必填，要调用的 Pipe 方法名，例如 system.status 或 capture.start。")]
             string method,
-            [Description("可选，作为请求参数传入的 JSON 对象字符串，必须是 JSON 对象格式。")]
-            string parametersJson = null)
+            [Description("可选，作为请求参数传入的 JSON 对象。兼容两种传法：1）JSON 对象字符串；2）直接传 JSON 对象。")]
+            JsonElement? parametersJson = null)
         {
             if (string.IsNullOrWhiteSpace(method))
                 throw new ArgumentException("method is required.", nameof(method));
@@ -1237,19 +1309,44 @@ namespace Fatbeans.MCP.Client.Features.Mcp
             return pipeInvoker;
         }
 
-        private static JObject ParseParameters(string parametersJson)
+        private static JObject ParseParameters(JsonElement? parametersJson)
         {
-            if (string.IsNullOrWhiteSpace(parametersJson))
+            if (!parametersJson.HasValue)
                 return null;
 
-            try
+            JsonElement jsonElement = parametersJson.Value;
+            if (jsonElement.ValueKind == JsonValueKind.Null || jsonElement.ValueKind == JsonValueKind.Undefined)
+                return null;
+
+            if (jsonElement.ValueKind == JsonValueKind.String)
             {
-                return JObject.Parse(parametersJson);
+                string stringValue = jsonElement.GetString();
+                if (string.IsNullOrWhiteSpace(stringValue))
+                    return null;
+
+                try
+                {
+                    return JObject.Parse(stringValue);
+                }
+                catch (Exception ex)
+                {
+                    throw new ArgumentException("parametersJson must be a valid JSON object string or JSON object. " + ex.Message, nameof(parametersJson));
+                }
             }
-            catch (Exception ex)
+
+            if (jsonElement.ValueKind == JsonValueKind.Object)
             {
-                throw new ArgumentException("parametersJson must be a valid JSON object. " + ex.Message, nameof(parametersJson));
+                try
+                {
+                    return JObject.Parse(jsonElement.GetRawText());
+                }
+                catch (Exception ex)
+                {
+                    throw new ArgumentException("parametersJson must be a valid JSON object string or JSON object. " + ex.Message, nameof(parametersJson));
+                }
             }
+
+            throw new ArgumentException("parametersJson must be a JSON object string or JSON object.", nameof(parametersJson));
         }
 
         private static object NormalizeToolResult(object value)

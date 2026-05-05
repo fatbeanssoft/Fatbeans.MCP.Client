@@ -10,6 +10,8 @@ namespace Fatbeans.MCP.Client.Configuration
 
         internal int TimeoutMilliseconds { get; private set; }
 
+        internal bool CompactToolMode { get; private set; }
+
         private McpOptions()
         {
             PipeName = "fatbeans.mcp";
@@ -26,7 +28,8 @@ namespace Fatbeans.MCP.Client.Configuration
             {
                 PipeName = options.PipeName,
                 ServerName = options.ServerName,
-                TimeoutMilliseconds = options.TimeoutMilliseconds
+                TimeoutMilliseconds = options.TimeoutMilliseconds,
+                CompactToolMode = options.CompactMcpTools
             };
         }
     }
