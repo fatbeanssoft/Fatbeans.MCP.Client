@@ -361,3 +361,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/build-validate
+/build-validate-2
+/build-validate-3
+/build-validate-4
